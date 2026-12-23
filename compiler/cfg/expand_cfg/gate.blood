@@ -381,7 +381,7 @@ priv fn x_closure_liftable(x: XOut, cl: CfgClosure, depth: u64) -> bool {
 priv const X_BLOCK_DEPTH_MSG: str = "a block nested too deeply cannot be called inside a closure or forked task"
 
 /// Checks that a caller block literal can be spliced inside a lifted callee closure body: no
-/// enclosing recursive `SelfRef`/`Member` (which `lift_cfg` refuses) and no `std.mem.Arena` use
+/// enclosing recursive `SelfRef`/`Member` (not supported in a spliced block) and no `std.mem.Arena` use
 /// outside a local `Op.Enter .. Op.Leave` region inside the block itself. Unlike
 /// `x_closure_liftable`, `Evidence.Bound` (caller `needs`) and nested capturing closures remain
 /// allowed so `blood.own` and `crossing` check and instantiate them on the enclosing caller.

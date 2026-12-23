@@ -82,6 +82,29 @@ test "Cfg recursive calls keep Here for their own evidence and target the templa
     assert out.places.rows[blood.Ordinal.index(out.uses.rows[0].place)].root is blood.cfg.Root.Local { local } && blood.Ordinal.index(local) == 0
 }
 
+test "Cfg a closure's recursive call keeps the types and evidence its lift has to write (#2598)" {
+    let z: blood.TyId = blood.Ordinal.of(0)
+    let g = blood.cfg.Cfg { header: blood.cfg.FnHeader { ret: z },
+        types: blood.Types { nodes: [blood.TyNode.Int { signed: false, bits: 64 }] },
+        evidence: [blood.Evidence.Bound { param: 0, bound: 0 }], entry: blood.Ordinal.of(0) }
+    blood.Column.append(mut g.ops, blood.cfg.Op.Call { dst: blood.Ordinal.of(0), callee: blood.Callee.SelfRef, args: [], type_args: [], evidence: [blood.Ordinal.of(0)], conventions: [] })
+    let body = g.clone()
+    blood.Column.append(mut g.closures, blood.cfg.CfgClosure { params: [], captures: [], ret: z, body })
+    let env = inst_cfg_test_layers()
+    let self_def = blood.DefSubject.id(env.lineages[3])
+    let out = instantiate_cfg(move g, inst_cfg_test_instance(), env, self_def)?
+    assert out.ops.rows[0] is blood.cfg.Op.Call { callee: blood.Callee.SelfRef, evidence } && evidence.len() == 0
+    assert out.closures.rows[0].body.ops.rows[0] is blood.cfg.Op.Call { callee: blood.Callee.SelfRef, evidence } && evidence.len() == 1
+    // A call that left its own types unwritten gets them in a closure alone.
+    let own: Vec<blood.TyId> = [z]
+    for (in_closure, written) in [(true, 1u64), (false, 0u64)] {
+        let types: Vec<blood.TyId> = []
+        let evidence: Vec<blood.EvidenceId> = []
+        assert inst_self_calls_here(blood.Callee.SelfRef, mut types, mut evidence, own, [], [], env, self_def, in_closure)? is blood.Callee.SelfRef
+        assert types.len() == written
+    }
+}
+
 test "Cfg specialization recomputes integer arithmetic traps after generic substitution" {
     let g = blood.cfg.Cfg { types: blood.Types { nodes: [blood.TyNode.Param { index: 0 }] }, entry: blood.Ordinal.of(0) }
     blood.Column.append(mut g.temps, blood.Ordinal.of<blood.TyId>(0))

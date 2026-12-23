@@ -394,6 +394,39 @@ test "lift cfg remaps a closure body's scope end to its lifted locals and drops 
     assert blood.Ordinal.index(ends[0][0]) == 1
 }
 
+test "lift cfg names the function a closure is cut out of by slot, and refuses a body no slot can call (#2598)" {
+    // `|q| { <the function it is in>() }`
+    let b = lift_builder(lift_types(), 1, 17)
+    let _ = lift_local(mut b, true)
+    let c = b.detached(blood.Ordinal.of(0), 1)
+    let q = lift_local(mut c, false)
+    let v = c.call(blood.Ordinal.of(0), blood.Callee.SelfRef, [], [], [], [])?
+    c.return_value(v)?
+    let frame = blood.check.ClosureFrame { boundary: b.g.locals.rows.len(), params: [q], captures: [], modes: [] }
+    let f = b.closure(frame, c.finish(blood.Sigs.empty())?, blood.Ordinal.of(1))?
+    b.return_value(f)?
+    let g = b.finish(blood.Sigs.empty())?
+    let env = inst_cfg_test_layers()
+    let owner = env.lineages[3]
+    let parent = blood.DefSubject.id(owner)
+
+    // Slot 3 names the function already.
+    let kept = lift_cfg(parent, g, env, 0, .Some(owner))?
+    assert kept.cfg.ops.rows.any(|op| op is blood.cfg.Op.Call { callee: blood.Callee.Slot { slot: 3 } })
+    assert kept.env.slot == env.slot
+    // A body that never named itself by slot gets one.
+    let bare = env.clone()
+    bare.slot = [0, 1]
+    let added = lift_cfg(parent, g, bare, 0, .Some(owner))?
+    assert added.cfg.ops.rows.any(|op| op is blood.cfg.Op.Call { callee: blood.Callee.Slot { slot: 2 } })
+    assert added.env.slot == [0, 1, 3]
+    // Row 1 is a layer, whose ops no slot can call; `None` is a caller that names no owner.
+    let refused: Vec<Option<blood.DefSubject>> = [.Some(env.lineages[1]), .None]
+    for own in refused {
+        assert try { let _ = lift_cfg(parent, g, env, 0, own)?; false } catch { blood.Unsupported { feature, .. } => feature is .Link(.BadCallback) }
+    }
+}
+
 test "lift cfg remaps every op operand kind and refuses SelfRef" {
     let u: blood.TyId = blood.Ordinal.of(0)
     let p: blood.LocalId = blood.Ordinal.of(0)
@@ -439,6 +472,11 @@ test "lift cfg remaps every op operand kind and refuses SelfRef" {
     blood.Column.append(mut bad.ops, blood.cfg.Op.Call { dst: t0, callee: blood.Callee.SelfRef, args: [], type_args: [], evidence: [], conventions: [] })
     let refused = try { let _ = lift_project(bad, map, locals, ids)?; false } catch { blood.Unsupported { .. } => true }
     assert refused
+    // Given the enclosing function's slot, the lift names it there, called or read as a value.
+    blood.Column.append(mut bad.ops, blood.cfg.Op.Pure { dst: t0, scalar: .Const(.SelfRef), args: [], traps: false })
+    let named = lift_project(bad, map, locals, ids, .SelfSlot { slot: 3 })?
+    assert named.ops.rows[8] is blood.cfg.Op.Call { callee: blood.Callee.Slot { slot: 3 } }
+    assert named.ops.rows[9] == blood.cfg.Op.Pure { dst: t0, scalar: .Const(.Slot(3)), args: [], traps: false }
 
     let bad_up = src.clone()
     blood.Column.append(mut bad_up.paths, blood.cfg.Path { root: blood.cfg.Root.Local { local: q }, steps: [], up: Option.Some(blood.Ordinal.of(99)) })

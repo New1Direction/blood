@@ -745,13 +745,14 @@ fn inst_is_plain(key: blood.link.CanonInstKey) -> bool {
 
 /// Lift every closure a planned unit references, so the frontier can compile its thunk body. The
 /// enclosing cfg and the environment that closed it travel with each entry; nothing here reads
-/// another definition's form.
-fn inst_lift_closures(parent_id: blood.Hash, parent_source: blood.Hash, owner_def: blood.Hash, cfg: blood.cfg.Cfg, env: blood.Sigs, unit: blood.Unit) -> Vec<InstCallbackEntry> fails { blood.Unsupported } {
+/// another definition's form. `owner` is the definition `cfg` is the body of, for a closure that
+/// calls it; `None` for a lifted body, whose closures name that definition by slot already.
+fn inst_lift_closures(parent_id: blood.Hash, parent_source: blood.Hash, owner_def: blood.Hash, cfg: blood.cfg.Cfg, env: blood.Sigs, unit: blood.Unit, owner: Option<blood.DefSubject>) -> Vec<InstCallbackEntry> fails { blood.Unsupported } {
     let out: Vec<InstCallbackEntry> = []
     let seen = Set.new<u32>()
     for r in unit.refs {
         if r is blood.UnitRef.Closure { index } && seen.insert(index) {
-            let lit = blood.link.lift_cfg(parent_id, cfg, env, index)?
+            let lit = blood.link.lift_cfg(parent_id, cfg, env, index, owner)?
             // An entry outlives this attempt, so it owns every row, shared ones included.
             let env_sigs = lit.env.owned_sigs()
             out.push(InstCallbackEntry {
@@ -1512,7 +1513,7 @@ pub fn stage_inst<R: blood_core.Reads + FrontReads>(mut ctx: R, product: blood_c
     let (spec, inst_digest) = inst_source_digests(mut ctx, key, label, lifted_spec_in, origin)?
     let own_sh = compiler.symbol_hash(close_symbol(key, label, spec ?? inst_id))
     let own_source = blood.Hash { a: own_sh.a, b: own_sh.b, c: own_sh.c, d: own_sh.d }
-    let lifted = try { inst_lift_closures(inst_id, own_source, source_def_hash, cfg, env, unit)? }
+    let lifted = try { inst_lift_closures(inst_id, own_source, source_def_hash, cfg, env, unit, if is_lifted { .None } else { .Some(subject) })? }
         catch { gap => return [inst_failed(label, inst_unsupported(gap))] }
     let scan = match move scanned {
         .Some(done) => done

@@ -1233,6 +1233,66 @@ test "stage_inst: a lifted callback's instance reads none of its parent's sealed
     }
 }
 
+/// How many functions closures were lifted out of, and how many lifted closures link to one of
+/// them. A closure made inside a lifted one has that one for its parent, not the function.
+fn lifted_links(answers: Vec<ProductAnswer>) -> (u64, u64) fails { blood_core.ReadFault } {
+    let lifted: Vec<InstanceBody> = []
+    for entry in answers {
+        if !(entry.product.phase is .Instance) { continue }
+        for out in entry.outputs {
+            if out.facet != .CheckedUnit { continue }
+            let .Ready(bytes) = out.answer else { continue }
+            let body = decode_answer<InstanceBody>(bytes.view_of())?
+            if body.origin is .Lifted { .. } { lifted.push(move body) }
+        }
+    }
+    let functions: Vec<blood.Hash> = []
+    for b in lifted {
+        let .Lifted { parent, .. } = b.origin else { continue }
+        if !lifted.any(|x| x.id == parent) && !functions.contains(parent) { functions.push(parent) }
+    }
+    let linked: u64 = 0
+    for b in lifted { if b.refs.any(|r| r is .Some(h) && functions.contains(h)) { linked += 1 } }
+    (functions.len(), linked)
+}
+
+test "stage_inst: a closure that calls the function it is in links to that function's own instance (#2598)" {
+    // (the recursive function and what it needs, initializer, its value)
+    let cases: Vec<(str, str, u64)> = [
+        ("fn plain(n: u64) -> u64 { if n == 0 { 1 } else { 1 + apply(n - 1, |k: u64| -> u64 { plain(k) }) } }", "plain(3)", 4),
+        ("fn value(n: u64) -> u64 { if n == 0 { 1 } else { 1 + apply(n - 1, value) } }", "value(3)", 4),
+        ("fn nested(n: u64) -> u64 { if n == 0 { 1 } else { 1 + apply(n, |k: u64| -> u64 { apply(k - 1, |j: u64| -> u64 { nested(j) }) }) } }", "nested(3)", 4),
+        ("fn generic<T>(n: u64, t: T) -> u64 { if n == 0 { 1 } else { 1 + apply(n - 1, |k: u64| -> u64 { generic(k, t) }) } }", "generic(3, true)", 4),
+        ("fn served(n: u64) -> u64 needs { Step } { if n == 0 { Step.by() } else { Step.by() + apply(n - 1, |k: u64| -> u64 { served(k) }) } }\nservice Step { fn by() -> u64; }\nlayer Held: Step { let by_two: u64 = 2u64; fn by() -> u64 { by_two } }\nfn wired() -> u64 { provide { Held } { served(3) } }", "wired()", 8),
+        ("fn grouped(n: u64) -> u64 { if n == 0 { 1 } else { peer(n) + apply(n - 1, |k: u64| -> u64 { grouped(k) }) } }\nfn peer(n: u64) -> u64 { if n == 99 { grouped(0) } else { 1 } }", "grouped(3)", 4),
+    ]
+    let wrong: Vec<str> = []
+    for (decls, init, want) in cases {
+        provide { std.sim.SimDisk } {
+            provide { std.sys.SimFs, std.sys.Process.Test } {
+                std.sys.Fs.make_dir_all("/cache")?
+                let cuts = blood.store_v2.Cuts {}
+                blood.store_v2.initialize("/store", IMAGE_WRITER, IMAGE_BRANCH, mut cuts)?
+                let c = blood_core.DefId { hi: IMAGE_WRITER, lo: 1 }
+                let src = "const C: u64 = $init\nfn apply(x: u64, f: |u64| -> u64) -> u64 { f(x) }\n$decls\n"
+                let request = image_request(c, .Bake)
+                request.copy_answers = true
+                let ev = run_query(real_owner(src)?, QueryStage<WaveRecorder> {}, request, .WhenClean)?
+                let got: str = if ev.result.issues.len() != 0 {
+                    blood.diag.render_fault(decode_answer<blood.drive_core.Fault>(ev.result.issues[0].fault)?, .Compact)
+                } else {
+                    for entry in ev.result.answers {
+                        if entry.product == member_product(c, .Bake) { break "${dep_bake_bits(entry.outputs[0].answer)?}" }
+                    } else { "no value" }
+                }
+                let (functions, linked) = lifted_links(ev.result.answers)?
+                if got != "$want" || functions != 1 || linked != 1 { wrong.push("$init is $got, not $want; closures of $functions functions, $linked linked back") }
+            }
+        }
+    }
+    assert "$wrong" == "[]"
+}
+
 priv fn sit_unit_row(id: blood_core.DefId) -> FrontSigRow {
     let row = spine_row(as_lineage(id), .Test { params: [] })
     row.sig.types = blood.Types { nodes: [blood.TyNode.Unit] }

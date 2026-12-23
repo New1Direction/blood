@@ -98,6 +98,12 @@ test "MapIds routes every arena independently and obeys ScopePolicy" {
     assert bad_bind
     let bad_self = try { let _ = MapIds.map_ids(blood.Callee.SelfRef, drop_m)?; false } catch { blood.Unsupported { .. } => true }
     assert bad_self
+    // CalleePolicy.SelfSlot names the old body where NoSelfRef refuses it, and nothing else moves.
+    let self_slot = drop_m
+    self_slot.callees = .SelfSlot { slot: 4 }
+    assert MapIds.map_ids(blood.Callee.SelfRef, self_slot)? == blood.Callee.Slot { slot: 4 }
+    assert MapIds.map_ids(blood.Callee.Slot { slot: 1 }, self_slot)? == blood.Callee.Slot { slot: 1 }
+    assert MapIds.map_ids(blood.Callee.Member { index: 1 }, self_slot)? == blood.Callee.Member { index: 1 }
     let shift_m = Renames { locals: .Shift { from: 1, delta: 2 }, scopes: .MapAll, callees: .Keep, blocks: .Same, places: .Same, sites: .Same, temps: .Same, closures: .Same, types: .Same, evidence: .Same, ops: .Same }
     assert MapIds.map_ids(Op.ScopeEnd { locals: [blood.Ordinal.of(0), blood.Ordinal.of(1), blood.Ordinal.of(4)] }, shift_m)? == Op.ScopeEnd { locals: [blood.Ordinal.of(0), blood.Ordinal.of(3), blood.Ordinal.of(6)] }
 }
