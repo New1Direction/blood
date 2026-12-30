@@ -36,6 +36,7 @@
         { "include": "#scalar-type" },
         { "include": "#function-call" },
         { "include": "#variant-member" },
+        { "include": "#qualified-constant" },
         { "include": "#type-name" },
         { "include": "#operator" }
       ]
@@ -67,13 +68,8 @@
           "end": "\\)",
           "name": "meta.annotation.arguments.blood",
           "patterns": [
-            { "include": "#raw-string" },
-            { "include": "#string" },
-            { "include": "#number" },
-            { "include": "#raw-identifier" },
-            { "include": "#constant-language" },
-            { "include": "#scalar-type" },
-            { "include": "#type-name" }
+            { "include": "#paren-group" },
+            { "include": "$self" }
           ]
         }
       ]
@@ -172,11 +168,11 @@
       ]
     },
     "storage-type": {
-      "match": "\\b(fn|struct|enum|trait|impl|service|layer|bundle|type|test|prop|namespace)\\b",
+      "match": "(?<!\\.)\\b(fn|struct|enum|trait|impl|service|layer|bundle|type|test|prop|namespace)\\b",
       "name": "storage.type.blood"
     },
     "storage-modifier": {
-      "match": "\\b(pub|priv|mut|move|view|linear|shareable|extern|default|dyn)\\b",
+      "match": "(?<!\\.)\\b(pub|priv|mut|move|view|linear|shareable|extern|default|dyn)\\b",
       "name": "storage.modifier.blood"
     },
     "condition-head": {
@@ -192,6 +188,7 @@
         { "include": "#paren-group" },
         { "include": "#bracket-group" },
         { "include": "#keyword-control" },
+        { "comment": "The brace after a condition belongs to its body, as in if c == quote { ... }.", "match": "\\bquote\\b(?=\\s*\\{)" },
         { "include": "#common-trailing" }
       ]
     },
@@ -214,7 +211,7 @@
       ]
     },
     "keyword-control": {
-      "match": "\\b(if|else|match|loop|while|for|in|continue|return|break|try|catch|defer|errdefer|provide)\\b",
+      "match": "(?<!\\.)\\b(if|else|match|loop|while|for|in|continue|return|break|try|catch|defer|errdefer|provide)\\b",
       "name": "keyword.control.blood"
     },
     "keyword-concurrency": {
@@ -222,15 +219,15 @@
       "name": "keyword.control.blood"
     },
     "keyword-other": {
-      "match": "\\b(let|const|requires|ensures|needs|fails|where|from|is|assert|fail|quote)\\b",
+      "match": "(?<!\\.)\\b(let|const|requires|ensures|needs|fails|where|from|is|assert|fail|quote(?=\\s*\\{))\\b",
       "name": "keyword.other.blood"
     },
     "constant-language": {
-      "match": "\\b(true|false)\\b",
+      "match": "(?<!\\.)\\b(true|false)\\b",
       "name": "constant.language.blood"
     },
     "self": {
-      "match": "\\b(self|Self)\\b",
+      "match": "(?<!\\.)\\b(self|Self)\\b",
       "name": "variable.language.blood"
     },
     "number": {
@@ -240,16 +237,25 @@
     },
     "scalar-type": {
       "comment": "12 WIRE_SCALARS plus prelude `str` and `simd<...>`/`buf<...>` (`String`/`Substring` are refused surface type heads).",
-      "match": "(?<!\\.)\\b(bool|str|u8|u16|u32|u64|i8|i16|i32|i64|f16|f32|f64)\\b|\\b(simd|buf)(?=\\s*<)",
+      "match": "(?<!\\.)\\b(bool|str|u8|u16|u32|u64|i8|i16|i32|i64|f16|f32|f64)\\b|(?<!\\.)\\b(simd|buf)(?=\\s*<)",
       "name": "support.type.primitive.blood"
     },
     "function-call": {
-      "match": "\\b([a-z_][A-Za-z0-9_]*)(?=\\s*\\()",
+      "match": "\\b([a-z_][A-Za-z0-9_]*)(?=\\s*\\(|<[A-Za-z_][A-Za-z0-9_.,:<>\\[\\]; \\t]*>\\s*\\()",
       "captures": { "1": { "name": "entity.name.function.blood" } }
     },
     "variant-member": {
-      "match": "\\.[A-Z][A-Za-z0-9_]*",
-      "name": "variable.other.enummember.blood"
+      "comment": "Keep .Some and Option.Some. After a lowercase module segment, let the name rules handle the member.",
+      "match": "\\b([A-Z][A-Za-z0-9_]*)(\\.[A-Z][A-Za-z0-9_]*)|(?<!\\w)(\\.[A-Z][A-Za-z0-9_]*)",
+      "captures": {
+        "1": { "name": "entity.name.type.blood" },
+        "2": { "name": "variable.other.enummember.blood" },
+        "3": { "name": "variable.other.enummember.blood" }
+      }
+    },
+    "qualified-constant": {
+      "match": "(?<=\\.)[A-Z][A-Z0-9_]+\\b",
+      "name": "constant.other.blood"
     },
     "type-name": {
       "match": "\\b[A-Z][A-Za-z0-9_]*\\b",
