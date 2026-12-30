@@ -123,14 +123,6 @@
 				</dict>
 				<dict>
 					<key>include</key>
-					<string>#variant-member</string>
-				</dict>
-				<dict>
-					<key>include</key>
-					<string>#qualified-constant</string>
-				</dict>
-				<dict>
-					<key>include</key>
 					<string>#type-name</string>
 				</dict>
 				<dict>
@@ -430,14 +422,14 @@
 		<key>storage-type</key>
 		<dict>
 			<key>match</key>
-			<string>(?&lt;!\.)\b(fn|struct|enum|trait|impl|service|layer|bundle|type|test|prop|namespace)\b</string>
+			<string>\b(?&lt;!\.)(fn|struct|enum|trait|impl|service|layer|bundle|type|test|prop|namespace)\b</string>
 			<key>name</key>
 			<string>storage.type.blood</string>
 		</dict>
 		<key>storage-modifier</key>
 		<dict>
 			<key>match</key>
-			<string>(?&lt;!\.)\b(pub|priv|mut|move|view|linear|shareable|extern|default|dyn)\b</string>
+			<string>\b(?&lt;!\.)(pub|priv|mut|move|view|linear|shareable|extern|default|dyn)\b</string>
 			<key>name</key>
 			<string>storage.modifier.blood</string>
 		</dict>
@@ -539,7 +531,7 @@
 		<key>keyword-control</key>
 		<dict>
 			<key>match</key>
-			<string>(?&lt;!\.)\b(if|else|match|loop|while|for|in|continue|return|break|try|catch|defer|errdefer|provide)\b</string>
+			<string>\b(?&lt;!\.)(if|else|match|loop|while|for|in|continue|return|break|try|catch|defer|errdefer|provide)\b</string>
 			<key>name</key>
 			<string>keyword.control.blood</string>
 		</dict>
@@ -553,21 +545,21 @@
 		<key>keyword-other</key>
 		<dict>
 			<key>match</key>
-			<string>(?&lt;!\.)\b(let|const|requires|ensures|needs|fails|where|from|is|assert|fail|quote(?=\s*\{))\b</string>
+			<string>\b(?&lt;!\.)(let|const|requires|ensures|needs|fails|where|from|is|assert|fail|quote(?=\s*\{))\b</string>
 			<key>name</key>
 			<string>keyword.other.blood</string>
 		</dict>
 		<key>constant-language</key>
 		<dict>
 			<key>match</key>
-			<string>(?&lt;!\.)\b(true|false)\b</string>
+			<string>\b(?&lt;!\.)(true|false)\b</string>
 			<key>name</key>
 			<string>constant.language.blood</string>
 		</dict>
 		<key>self</key>
 		<dict>
 			<key>match</key>
-			<string>(?&lt;!\.)\b(self|Self)\b</string>
+			<string>\b(?&lt;!\.)(self|Self)\b</string>
 			<key>name</key>
 			<string>variable.language.blood</string>
 		</dict>
@@ -585,29 +577,25 @@
 			<key>comment</key>
 			<string>12 WIRE_SCALARS plus prelude `str` and `simd&lt;...&gt;`/`buf&lt;...&gt;` (`String`/`Substring` are refused surface type heads).</string>
 			<key>match</key>
-			<string>(?&lt;!\.)\b(bool|str|u8|u16|u32|u64|i8|i16|i32|i64|f16|f32|f64)\b|(?&lt;!\.)\b(simd|buf)(?=\s*&lt;)</string>
+			<string>\b(?&lt;!\.)(bool|str|u8|u16|u32|u64|i8|i16|i32|i64|f16|f32|f64)\b|\b(?&lt;!\.)(simd|buf)(?=\s*&lt;)</string>
 			<key>name</key>
 			<string>support.type.primitive.blood</string>
 		</dict>
 		<key>function-call</key>
 		<dict>
+			<key>comment</key>
+			<string>Recognize calls with up to three levels of type arguments. Stop at angle brackets to keep unfinished lists cheap to scan.</string>
 			<key>match</key>
-			<string>\b([a-z_][A-Za-z0-9_]*)(?=\s*\(|&lt;[A-Za-z_][A-Za-z0-9_.,:&lt;&gt;\[\]; \t]*&gt;\s*\()</string>
-			<key>captures</key>
-			<dict>
-				<key>1</key>
-				<dict>
-					<key>name</key>
-					<string>entity.name.function.blood</string>
-				</dict>
-			</dict>
+			<string>\b[a-z_][A-Za-z0-9_]*(?=\s*\(|&lt;[A-Za-z_][A-Za-z0-9_.,:\[\]; \t]*(?:&lt;[A-Za-z0-9_.,:\[\]; \t]*(?:&lt;[A-Za-z0-9_.,:\[\]; \t]*&gt;[A-Za-z0-9_.,:\[\]; \t]*)*&gt;[A-Za-z0-9_.,:\[\]; \t]*)*&gt;\s*\()</string>
+			<key>name</key>
+			<string>entity.name.function.blood</string>
 		</dict>
-		<key>variant-member</key>
+		<key>type-name</key>
 		<dict>
 			<key>comment</key>
-			<string>Keep .Some and Option.Some. After a lowercase module segment, let the name rules handle the member.</string>
+			<string>Match Option.Some before qualified constants (mod.MAX), types (mod.Item), and shorthand variants (.Some).</string>
 			<key>match</key>
-			<string>\b([A-Z][A-Za-z0-9_]*)(\.[A-Z][A-Za-z0-9_]*)|(?&lt;!\w)(\.[A-Z][A-Za-z0-9_]*)</string>
+			<string>\b(?:([A-Z][A-Za-z0-9_]*)(\.[A-Z][A-Za-z0-9_]*)|(?&lt;=\.)([A-Z][A-Z0-9_]+)\b|([A-Z][A-Za-z0-9_]*))|(?&lt;!\w)(\.[A-Z][A-Za-z0-9_]*)</string>
 			<key>captures</key>
 			<dict>
 				<key>1</key>
@@ -623,23 +611,19 @@
 				<key>3</key>
 				<dict>
 					<key>name</key>
+					<string>constant.other.blood</string>
+				</dict>
+				<key>4</key>
+				<dict>
+					<key>name</key>
+					<string>entity.name.type.blood</string>
+				</dict>
+				<key>5</key>
+				<dict>
+					<key>name</key>
 					<string>variable.other.enummember.blood</string>
 				</dict>
 			</dict>
-		</dict>
-		<key>qualified-constant</key>
-		<dict>
-			<key>match</key>
-			<string>(?&lt;=\.)[A-Z][A-Z0-9_]+\b</string>
-			<key>name</key>
-			<string>constant.other.blood</string>
-		</dict>
-		<key>type-name</key>
-		<dict>
-			<key>match</key>
-			<string>\b[A-Z][A-Za-z0-9_]*\b</string>
-			<key>name</key>
-			<string>entity.name.type.blood</string>
 		</dict>
 		<key>operator</key>
 		<dict>
