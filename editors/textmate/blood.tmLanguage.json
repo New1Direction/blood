@@ -23,6 +23,7 @@
         { "include": "#char" },
         { "include": "#raw-identifier" },
         { "include": "#hole" },
+        { "include": "#function-declaration" },
         { "include": "#storage-type" },
         { "include": "#storage-modifier" }
       ]
@@ -165,6 +166,16 @@
         { "include": "#interpolation-name" }
       ]
     },
+    "function-declaration": {
+      "comment": "After fn, a name like view is a function even when its bounds or parameters continue on another line.",
+      "match": "\\b(?<!\\.)(fn)[ \\t]+(?:([A-Z][A-Za-z0-9_]*(?:\\.[A-Z][A-Za-z0-9_]*)*)(\\.))?([a-z_][A-Za-z0-9_]*)(?=\\s*\\(|<)",
+      "captures": {
+        "1": { "name": "storage.type.blood" },
+        "2": { "name": "entity.name.type.blood" },
+        "3": { "name": "keyword.operator.blood" },
+        "4": { "name": "entity.name.function.blood" }
+      }
+    },
     "storage-type": {
       "match": "\\b(?<!\\.)(fn|struct|enum|trait|impl|service|layer|bundle|type|test|prop|namespace)\\b",
       "name": "storage.type.blood"
@@ -244,8 +255,8 @@
       "name": "entity.name.function.blood"
     },
     "type-name": {
-      "comment": "Match Option.Some before qualified constants (mod.MAX), types (mod.Item), and shorthand variants (.Some).",
-      "match": "\\b(?:([A-Z][A-Za-z0-9_]*)(\\.[A-Z][A-Za-z0-9_]*)|(?<=\\.)([A-Z][A-Z0-9_]+)\\b|([A-Z][A-Za-z0-9_]*))|(?<!\\w)(\\.[A-Z][A-Za-z0-9_]*)",
+      "comment": "Match the final variant in Option.Some or Resource.Contents.Blob before qualified constants (mod.MAX), types (mod.Item), and shorthand variants (.Some).",
+      "match": "\\b(?:([A-Z][A-Za-z0-9_]*(?:\\.[A-Z][A-Za-z0-9_]*)*)(\\.[A-Z][A-Za-z0-9_]*)|(?<=\\.)([A-Z][A-Z0-9_]+)\\b|([A-Z][A-Za-z0-9_]*))|(?<!\\w)(\\.[A-Z][A-Za-z0-9_]*)",
       "captures": {
         "1": { "name": "entity.name.type.blood" },
         "2": { "name": "variable.other.enummember.blood" },

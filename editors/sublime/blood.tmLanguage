@@ -85,6 +85,10 @@
 				</dict>
 				<dict>
 					<key>include</key>
+					<string>#function-declaration</string>
+				</dict>
+				<dict>
+					<key>include</key>
 					<string>#storage-type</string>
 				</dict>
 				<dict>
@@ -419,6 +423,36 @@
 				</dict>
 			</array>
 		</dict>
+		<key>function-declaration</key>
+		<dict>
+			<key>comment</key>
+			<string>After fn, a name like view is a function even when its bounds or parameters continue on another line.</string>
+			<key>match</key>
+			<string>\b(?&lt;!\.)(fn)[ \t]+(?:([A-Z][A-Za-z0-9_]*(?:\.[A-Z][A-Za-z0-9_]*)*)(\.))?([a-z_][A-Za-z0-9_]*)(?=\s*\(|&lt;)</string>
+			<key>captures</key>
+			<dict>
+				<key>1</key>
+				<dict>
+					<key>name</key>
+					<string>storage.type.blood</string>
+				</dict>
+				<key>2</key>
+				<dict>
+					<key>name</key>
+					<string>entity.name.type.blood</string>
+				</dict>
+				<key>3</key>
+				<dict>
+					<key>name</key>
+					<string>keyword.operator.blood</string>
+				</dict>
+				<key>4</key>
+				<dict>
+					<key>name</key>
+					<string>entity.name.function.blood</string>
+				</dict>
+			</dict>
+		</dict>
 		<key>storage-type</key>
 		<dict>
 			<key>match</key>
@@ -593,9 +627,9 @@
 		<key>type-name</key>
 		<dict>
 			<key>comment</key>
-			<string>Match Option.Some before qualified constants (mod.MAX), types (mod.Item), and shorthand variants (.Some).</string>
+			<string>Match the final variant in Option.Some or Resource.Contents.Blob before qualified constants (mod.MAX), types (mod.Item), and shorthand variants (.Some).</string>
 			<key>match</key>
-			<string>\b(?:([A-Z][A-Za-z0-9_]*)(\.[A-Z][A-Za-z0-9_]*)|(?&lt;=\.)([A-Z][A-Z0-9_]+)\b|([A-Z][A-Za-z0-9_]*))|(?&lt;!\w)(\.[A-Z][A-Za-z0-9_]*)</string>
+			<string>\b(?:([A-Z][A-Za-z0-9_]*(?:\.[A-Z][A-Za-z0-9_]*)*)(\.[A-Z][A-Za-z0-9_]*)|(?&lt;=\.)([A-Z][A-Z0-9_]+)\b|([A-Z][A-Za-z0-9_]*))|(?&lt;!\w)(\.[A-Z][A-Za-z0-9_]*)</string>
 			<key>captures</key>
 			<dict>
 				<key>1</key>
